@@ -8,7 +8,7 @@ from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 BACKEND_URL = 'https://the-blackout.onrender.com'
 NUM_LEDS = 10  # Change to actual LED count; this controls only the first ten.
-BRIGHTNESS = 0.1
+BRIGHTNESS = 0.5
 POLL_SECONDS = 2
 
 
