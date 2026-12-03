@@ -11,6 +11,18 @@ async function unlock(f){
   assert.equal(f.state().stage,2);assert.equal(f.document.querySelector('#monitoring-dashboard').hidden,false);
 }
 
+test('new missions need no laptop pairing even when obsolete pairing data exists',async()=>{
+  const f=frontend(),starts=[];
+  f.context.localStorage={getItem:()=>{throw Error('Pairing must not be read');}};
+  const fetch=f.context.fetch;
+  f.context.fetch=(url,init)=>{if(url.endsWith('/start'))starts.push(JSON.parse(init.body));return fetch(url,init);};
+  await unlock(f);
+  game.getSession(f.storage.get('blackout-session')).startedAt-=game.DURATION_MS;
+  await [...f.intervals.values()][0]();await f.fire('#again');
+  assert.equal(starts.length,2);
+  for(const body of starts)assert.deepEqual(body,{mode:'event'});
+});
+
 test('wheel scrolling wraps offsets, accumulates trackpad movement and synchronizes controls',async()=>{
   const f=frontend();await f.fire('#start');
   const wheel=f.document.querySelector('#wheel'),select=f.document.querySelector('#wheel-shift');

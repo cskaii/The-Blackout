@@ -8,11 +8,18 @@ const { createAiService, QUESTIONS } = require('../services/aiService');
 const { run, readFileName } = require('../services/virtualLinux');
 function createGameRouter(ai = createAiService(config)) {
   const router = express.Router();
+  let latestSessionId = null;
+  // Public read-only colour status. Only /start changes the followed mission.
+  router.get('/led', (req, res) => {
+    const mission = game.getSession(latestSessionId);
+    res.json({ color: mission?.finished === true ? 'green' : 'red' });
+  });
   router.get('/health', (req, res) => res.json({ ok: true }));
   router.post('/start', createLimiter(30, 60000), (req, res) => {
     if (req.body?.mode !== undefined && !['event', 'practice'].includes(req.body.mode)) return res.status(400).json({ error: 'Choose event or practice mode.' });
     try {
       const sessionId = game.createSession({ mode: req.body?.mode });
+      latestSessionId = sessionId;
       res.json({ sessionId, state: game.publicState(game.getSession(sessionId)) });
     } catch { res.status(503).json({ error: 'Mission capacity reached. Try again shortly.' }); }
   });

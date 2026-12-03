@@ -39,6 +39,30 @@ async function investigate(app, id, s) {
   await request(app, '/evidence', { action: 'select', id: 'file:' + s.incident.source + ':2' }, id);
 }
 
+test('public LEDs follow newest mission and old sessions cannot reclaim the lights', async () => {
+  const app=createApp();
+  const color=async()=>await request(app,'/led');
+  assert.deepEqual((await color()).data,{color:'red'});
+  assert.equal((await color()).headers['cache-control'],'no-store');
+  const first=await session(app);
+  first.s.stage=3;first.s.recovery.step=2;
+  assert.equal((await color()).data.color,'red');
+  first.s.finished=true;
+  assert.equal((await color()).data.color,'green');
+  await request(app,'/start',{mode:'invalid'});
+  assert.equal((await color()).data.color,'green');
+  const next=await session(app);
+  assert.equal((await color()).data.color,'red');
+  await request(app,'/state',undefined,first.id);
+  assert.equal((await color()).data.color,'red');
+  next.s.startedAt-=game.DURATION_MS;
+  assert.equal((await color()).data.color,'red');
+  const last=await session(app);
+  last.s.finished=true;
+  assert.equal((await color()).data.color,'green');
+  assert.equal((await request(createApp(),'/led')).data.color,'red');
+});
+
 test('full mission requires supported diagnosis and recovery in sequence', async () => {
   const app = createApp();
   const { id, s } = await session(app);
@@ -58,8 +82,10 @@ test('full mission requires supported diagnosis and recovery in sequence', async
   assert.equal(restored.state.monitoring.latest.voltage, 230);
   assert.equal(restored.state.monitoring.latest.alerts, 'MUTED');
   assert.equal(restored.state.finished, false);
+  assert.equal((await request(app, '/led')).data.color, 'red');
   const success = (await request(app, '/recovery', {action: 'verify', target: 'enable-alerts'}, id)).data.state;
   assert.equal(success.finished, true);
+  assert.equal((await request(app, '/led')).data.color, 'green');
   assert.equal(success.monitoring.latest.alerts, 'ENABLED');
   assert.equal(success.replay.length, 7);
   assert.equal((await request(app, '/terminal', {command: 'ls'}, id)).status, 403);
