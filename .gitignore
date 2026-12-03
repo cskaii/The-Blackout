@@ -4,3 +4,7 @@ node_modules/
 !.env.example
 npm-debug.log*
 dist/
+
+hardware/station.json
+hardware/__pycache__/
+hardware/.venv/
