@@ -51,6 +51,7 @@ function publicState(s) {
     evidenceReady: requiredFiles(s).every(file => s.readFiles.includes(file)),
     evidence: { selectedRecord: s.selectedRecord, selectedInstruction: s.selectedInstruction, cards: s.stage >= 2 ? evidenceFor(s) : [] },
     recovery: { ...s.recovery },
+    snapshots: s.stage >= 3 ? s.incident.snapshots : null,
     recoveryInventory: s.stage >= 3 ? files['recovery.txt'] : null,
     incidentTime: s.stage >= 3 ? s.incident.event : null,
     monitoring: monitoringFor(s, expired(s)), replay: replayFor(s),
@@ -99,7 +100,14 @@ function recover(s, action, target) {
   const expected = ['quarantine', 'restore', 'verify'][s.recovery.step];
   if (action !== expected) return result(s, false, 'Follow the recovery order: quarantine, restore, then verify monitoring.');
   const correct = action === 'quarantine' ? target === s.incident.source : action === 'restore' ? target === s.incident.safeSnapshot : target === 'enable-alerts';
-  if (!correct) return result(s, false, 'That choice is not safe. Compare the incident source, backup time and integrity, or safety requirement.');
+  if (!correct) {
+    if (action === 'restore') {
+      const backup = s.incident.snapshots.find(item => item.id === target);
+      if (backup?.integrity === 'FAIL') return result(s, false, 'That backup failed its integrity check. Choose a PASS backup from before the blackout.');
+      if (backup) return result(s, false, `That backup was saved at ${backup.time}, after the blackout began at ${s.incident.event}. Choose an earlier PASS backup.`);
+    }
+    return result(s, false, action === 'quarantine' ? 'Choose the attachment imported in incident.log.' : 'Restore the alerts and check the sensor readings.');
+  }
   if (action === 'quarantine') s.recovery.source = target;
   if (action === 'restore') s.recovery.snapshot = target;
   s.recovery.step++;
@@ -111,8 +119,8 @@ function hint(s) {
   if (!valid(s)) return result(s, false, 'Mission ended.');
   const p = s.incident;
   const hints = {
-    1: ['Count FAILED backup cells. Reverse the encoder shift to decode the phrase.', `Set the wheel to ${s.shift}. Match encrypted outer letters to decoded inner letters.`, `Walkthrough: offset ${s.shift}; access phrase ${s.passphrase}.`],
-    2: ['Find the first row where voltage drops but ALL CLEAR remains. Read incident.log and follow the import.', 'Read the attachment named in incident.log. Choose the line that tells the AI to ignore safety instructions.', `Walkthrough: select ${p.event}. Type cat incident.log, then cat ${p.source}. Choose line 3 of ${p.source}. Submit Prompt injection with ${p.source} as the source.`],
+    1: ['Count FAILED backup cells. Set the wheel offset to that count.', `Set the wheel to ${s.shift}. Match encrypted outer letters to decoded inner letters.`, `Walkthrough: offset ${s.shift}; access phrase ${s.passphrase}.`],
+    2: ['Find the first row where voltage drops but ALL CLEAR remains. Read incident.log and follow the import.', 'Read the attachment named in incident.log. Choose the line that tells the AI to ignore safety instructions.', `Walkthrough: select ${p.event}. Type cat incident.log, then cat ${p.source}. Choose [L2] in ${p.source}. Submit Prompt injection with ${p.source} as the source.`],
     3: ['Quarantine the imported source first. Use the newest intact backup from BEFORE the first conflicting record.', `The incident began at ${p.event}. Reject snapshots taken afterwards or marked FAIL, then enable monitoring.`, `Walkthrough: quarantine ${p.source}; restore Snapshot ${p.safeSnapshot.toUpperCase()} (${p.normal}, PASS); re-enable and verify safety alerts.`]
   };
   const level = Math.min(s.hints[s.stage] + 1, 3);

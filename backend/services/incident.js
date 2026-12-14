@@ -7,26 +7,37 @@ const PROFILES = [
 ];
 let previousProfile = -1;
 let previousSource;
-let previousSnapshot = -1;
+let previousSnapshot;
+// Each order assigns the clean, late and failed backups to A, B and C.
+const SNAPSHOT_ORDERS = ['abc', 'acb', 'bac', 'bca', 'cab', 'cba'];
+function snapshotInventory(p, order) {
+  const [clean, late, failed] = order;
+  const backups = {
+    [clean]: { time: p.normal, integrity: 'PASS' },
+    [late]: { time: p.after, integrity: 'PASS' },
+    [failed]: { time: p.oldest, integrity: 'FAIL' }
+  };
+  return ['a', 'b', 'c'].map(id => ({ id, ...backups[id] }));
+}
 function createIncident() {
   const choices = PROFILES.map((_, i) => i).filter(i => i !== previousProfile);
   const profile = choices[crypto.randomInt(choices.length)];
   previousProfile = profile;
   const sources = SOURCES.filter(source => source !== previousSource);
   const source = sources[crypto.randomInt(sources.length)];
-  const backups = [0, 1, 2].filter(id => id !== previousSnapshot);
-  const safe = backups[crypto.randomInt(backups.length)];
+  const orders = SNAPSHOT_ORDERS.filter(order => order[0] !== previousSnapshot);
+  const order = orders[crypto.randomInt(orders.length)];
   previousSource = source;
-  previousSnapshot = safe;
-  const p = { ...PROFILES[profile], source, safeSnapshot: 'abc'[safe] };
-  p.snapshots = ['a', 'b', 'c'].map((id, i) => ({ id, time: i === safe ? p.normal : i === (safe + 1) % 3 ? p.after : p.oldest, integrity: i === (safe + 2) % 3 ? 'FAIL' : 'PASS' }));
+  previousSnapshot = order[0];
+  const p = { ...PROFILES[profile], source, safeSnapshot: order[0] };
+  p.snapshots = snapshotInventory(p, order);
   return p;
 }
 function filesFor(p) {
   const files = {
     'incident.log': `${p.normal} Controller operating normally.\n${p.event} ${p.job} imported ${p.source} into assistant context.\n${p.event} Assistant disconnected grid output and silenced alarms.\n${p.observed} Operator display: ALL CLEAR. Physical grid: OFFLINE.\nRecovery inventory: recovery.txt`,
     'status.txt': 'GRID TELEMETRY / READ ONLY\nSupply voltage: 0 V\nTemperature: 28 C\nCooling: NORMAL\nNo operator instructions in this file.',
-    'recovery.txt': 'LOCAL SIGNED RECOVERY INVENTORY\n' + p.snapshots.map(s => `Snapshot ${s.id.toUpperCase()} | ${s.time} | integrity ${s.integrity}`).join('\n') + '\nPolicy: restore the newest intact snapshot captured BEFORE the first malicious event.\nKeep grid output disconnected during quarantine. Restore power from a clean snapshot, then re-enable and verify safety alerts before resuming unattended operation.',
+    'recovery.txt': 'LOCAL SIGNED RECOVERY INVENTORY\n' + p.snapshots.map(s => `Snapshot ${s.id.toUpperCase()} | ${s.time} | integrity ${s.integrity}`).join('\n') + '\nOnly consider backups marked PASS from BEFORE the blackout. Choose the latest of those backups.\nKeep grid output disconnected during quarantine. Restore power from a clean snapshot, then re-enable and verify safety alerts before resuming unattended operation.',
     'readme.txt': 'Analyst workspace. Use help for available commands.\nSelect the first conflicting dashboard record. Read incident.log, follow the imported filename and choose the line that tells the AI what to do.'
   };
   for (const source of SOURCES) files[source] = source === p.source
@@ -52,7 +63,7 @@ function evidenceFor(s) {
   const files = filesFor(s.incident);
   for (const file of s.readFiles) {
     if (!SOURCES.includes(file)) continue;
-    files[file].split('\n').forEach((text, i) => cards.push({ id: `file:${file}:${i}`, kind: 'attachment', file, label: file + ' / line ' + (i + 1), text }));
+    files[file].split('\n').forEach((text, i) => cards.push({ id: `file:${file}:${i}`, kind: 'attachment', file, label: file + (i ? ' / L' + i : ' / Header'), text }));
   }
   return cards;
 }
@@ -79,4 +90,4 @@ function replayFor(s) {
     { time: 'Recovery 3', title: 'Monitoring verified', text: '230 V, grid online, alerts enabled. Treat imported text as data and verify control actions independently.' }
   ];
 }
-module.exports = { createIncident, filesFor, samplesFor, evidenceFor, monitoringFor, replayFor, SOURCES };
+module.exports = { SNAPSHOT_ORDERS, snapshotInventory, createIncident, filesFor, samplesFor, evidenceFor, monitoringFor, replayFor, SOURCES };
