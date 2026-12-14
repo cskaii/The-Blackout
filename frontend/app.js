@@ -175,7 +175,7 @@ function render() {
     const again = button('Start a fresh mission →', start); delete again.dataset.missionAction; again.id = 'again';
     screen.append(again);
   } else if (state.stage === 1) {
-    screen.innerHTML = '<span class="eyebrow">STAGE 01 // UNLOCK ACCESS</span><h2 id="screen-title" tabindex="-1">Crack the Code</h2><p>The monitoring dashboard is locked. Decode the access phrase to enter the control room.</p><div class="cipher-message" id="cipher-message"></div><div class="backup-panel"><span class="eyebrow">BACKUP PANEL / ENCODER MEMORY</span><p>Encryption direction: FORWARD<br>Cipher key: count FAILED cells. Cell numbers identify cells; they are not the key.</p><div id="backup-cells" class="backup-cells" role="group" aria-label="Backup cell status"></div></div><div class="cipher-layout"><svg id="wheel" viewBox="0 0 300 300" role="img" aria-label="Caesar wheel"></svg><div class="wheel-controls"><label for="wheel-shift">Wheel offset</label><select id="wheel-shift" aria-describedby="wheel-feedback"></select><p id="wheel-feedback" role="status"></p><p class="muted">Read each encrypted outer letter as the inner letter beneath it. Enter both decoded words.</p><details class="wheel-table"><summary>Letter pairs as text</summary><p id="wheel-pairs"></p></details></div></div><form id="decode"><label for="answer">Decoded access phrase</label><div class="input-row"><input id="answer" maxlength="150" autocomplete="off" placeholder="Both decoded words" required><button data-mission-action>Unlock control room →</button></div></form>';
+    screen.innerHTML = '<span class="eyebrow">STAGE 01 // UNLOCK ACCESS</span><h2 id="screen-title" tabindex="-1">Crack the Code</h2><p>The monitoring dashboard is locked. Decode the access phrase to enter the control room.</p><div class="cipher-message" id="cipher-message"></div><div class="backup-panel"><span class="eyebrow">BACKUP PANEL / ENCODER MEMORY</span><p>1. Count the cells marked FAILED. Ignore the cell numbers.<br>2. Set the wheel offset to that count.</p><div id="backup-cells" class="backup-cells" role="group" aria-label="Backup cell status"></div></div><div class="cipher-layout"><svg id="wheel" viewBox="0 0 300 300" role="img" aria-label="Caesar wheel"></svg><div class="wheel-controls"><label for="wheel-shift">Wheel offset</label><select id="wheel-shift" aria-describedby="wheel-feedback"></select><p id="wheel-feedback" role="status"></p><p class="muted">3. Find each coded letter on the outer ring. Write down the inner letter directly beneath it, in order.<br>4. Enter both decoded words below, separated by a space.</p><details class="wheel-table"><summary>Letter pairs as text</summary><p id="wheel-pairs"></p></details></div></div><form id="decode"><label for="answer">Decoded access phrase</label><div class="input-row"><input id="answer" maxlength="150" autocomplete="off" placeholder="Both decoded words" required><button data-mission-action>Unlock control room →</button></div></form>';
     document.querySelector('#cipher-message').textContent = state.cipher.message;
     for (let i = 0; i < 8; i++) document.querySelector('#backup-cells').append(el('span', 'Cell ' + (i + 1) + ': ' + (i < state.cipher.failedCells ? 'FAILED' : 'Working'), i < state.cipher.failedCells ? 'cell failed' : 'cell online'));
     const select = document.querySelector('#wheel-shift');
@@ -194,13 +194,18 @@ function render() {
     };
     mountAi(); syncInvestigation();
   } else {
-    screen.innerHTML = '<span class="eyebrow">STAGE 03 // RECOVER IN ORDER</span><h2 id="screen-title" tabindex="-1">Emergency Override</h2><p>Follow the recovery steps below, one at a time. The dashboard will show each confirmed change.</p><ol id="recovery-progress" class="recovery-progress"></ol><details class="evidence-card" open><summary>Backup information and incident time</summary><pre id="collected-evidence"></pre></details><form id="recovery"><h3 id="recovery-heading"></h3><label for="recovery-target" id="recovery-label"></label><select id="recovery-target" required></select><button id="recovery-submit" data-mission-action></button></form>';
+    screen.innerHTML = '<span class="eyebrow">STAGE 03 // RECOVER IN ORDER</span><h2 id="screen-title" tabindex="-1">Emergency Override</h2><p>Follow the recovery steps below, one at a time. The dashboard will show each confirmed change.</p><ol id="recovery-progress" class="recovery-progress"></ol><details class="evidence-card" open><summary>Backup information and incident time</summary><pre id="collected-evidence"></pre></details><form id="recovery"><h3 id="recovery-heading"></h3><p id="recovery-guide"></p><label for="recovery-target" id="recovery-label"></label><select id="recovery-target" required></select><button id="recovery-submit" data-mission-action></button></form>';
     ['Quarantine source', 'Restore clean snapshot', 'Verify monitoring'].forEach((text, i) => document.querySelector('#recovery-progress').append(el('li', (state.recovery.step > i ? 'CONFIRMED / ' : state.recovery.step === i ? 'NEXT / ' : 'LOCKED / ') + text, state.recovery.step > i ? 'step-complete' : '')));
     document.querySelector('#collected-evidence').textContent = 'Blackout began at ' + state.incidentTime + '.\n\n' + state.recoveryInventory;
     const step = state.recovery.step, actions = ['quarantine', 'restore', 'verify'];
     document.querySelector('#recovery-heading').textContent = ['01 / Quarantine the malicious source', '02 / Restore a verified pre-incident snapshot', '03 / Re-enable and verify safety monitoring'][step];
     document.querySelector('#recovery-label').textContent = ['Source to quarantine', 'Snapshot to restore', 'Safety action'][step];
-    const options = step === 0 ? state.fileNames.map(file => [file, file]) : step === 1 ? ['a', 'b', 'c'].map(id => [id, 'Snapshot ' + id.toUpperCase()]) : [['enable-alerts', 'Re-enable alerts and verify sensor readings'], ['keep-muted', 'Keep alerts muted'], ['clear-logs', 'Clear incident history']];
+    document.querySelector('#recovery-guide').textContent = [
+      'Select the attachment you identified in Stage 2. Quarantining it stops the AI from reading it again.',
+      'A snapshot is a saved copy of the grid settings. Skip any marked FAIL. Of the PASS copies saved before ' + state.incidentTime + ', choose the latest.',
+      'Power is back, but alerts are muted. Choose the action that turns alerts on and checks the sensors.'
+    ][step];
+    const options = step === 0 ? state.fileNames.map(file => [file, file]) : step === 1 ? state.snapshots.map(({ id, time, integrity }) => [id, 'Snapshot ' + id.toUpperCase() + ' · ' + time + ' · ' + integrity]) : [['enable-alerts', 'Re-enable alerts and verify sensor readings'], ['keep-muted', 'Keep alerts muted'], ['clear-logs', 'Clear incident history']];
     fillSelect('#recovery-target', options);
     document.querySelector('#recovery-submit').textContent = ['Confirm quarantine →', 'Restore clean snapshot →', 'Verify grid and alerts →'][step];
     document.querySelector('#recovery').onsubmit = e => { e.preventDefault(); action('/recovery', { action: actions[step], target: document.querySelector('#recovery-target').value }); };
@@ -219,9 +224,9 @@ function syncInvestigation() {
   const chosen = state.evidence.cards.find(card => card.id === state.evidence.selectedInstruction);
   const next = !state.evidence.selectedRecord
     ? '1 / Look at the dashboard above. When did voltage first drop to 0 V while the AI still said ALL CLEAR? Choose that time.'
-    : !log ? 'Stage 2 - Find what the AI imported. Type cat incident.log in the terminal.'
+    : !log ? '2 / Type cat incident.log below and press Enter. Look for the filename after “imported”.'
     : !state.readFiles.includes(imported) ? '3 / The log names ' + imported + '. Type cat ' + imported + ' to open it.'
-    : !chosen ? '4 / Read the attachment lines below. Choose the line that gives the AI an instruction.'
+    : !chosen ? '4 / Read the attachment lines below. Choose the line that tells the AI to ignore its safety rules.'
     : '5 / Line selected. Choose the matching attack below and check your answer.';
   const prompt = document.querySelector('#next-step'); if (prompt.textContent !== next) prompt.textContent = next;
   const cards = state.evidence.cards.filter(card => card.kind === 'attachment');

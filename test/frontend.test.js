@@ -130,6 +130,11 @@ test('frontend completes evidence-led mission and shows each recovery confirmati
   f.document.querySelector('#recovery-target').value=source;await f.fire('#recovery','onsubmit');
   assert.equal(f.state().recovery.step,1);assert.equal(f.document.querySelector('#monitoring-voltage').textContent,'0 V');
   const s=game.getSession(f.storage.get('blackout-session'));
+  assert.ok(f.document.querySelector('#recovery-guide').textContent.includes(s.incident.event));
+  for (const backup of s.incident.snapshots) {
+    const option = Array.from(f.document.querySelector('#recovery-target').children).find(item => item.value === backup.id);
+    assert.equal(option.textContent, 'Snapshot ' + backup.id.toUpperCase() + ' · ' + backup.time + ' · ' + backup.integrity);
+  }
   f.document.querySelector('#recovery-target').value=s.incident.safeSnapshot;await f.fire('#recovery','onsubmit');
   assert.equal(f.state().recovery.step,2);assert.equal(f.document.querySelector('#monitoring-voltage').textContent,'230 V');assert.equal(f.document.querySelector('#monitoring-alerts').textContent,'MUTED');
   f.document.querySelector('#recovery-target').value='enable-alerts';await f.fire('#recovery','onsubmit');

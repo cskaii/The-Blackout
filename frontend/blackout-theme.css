@@ -232,7 +232,7 @@ header { padding-bottom: 17px; }
 .club-name { color: #f7d7ae; letter-spacing: 3.5px; }
 h1 {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(42px, 8vw, 94px);
+  font-size: clamp(64px, 10.8vw, 128px);
   font-weight: 900;
   letter-spacing: -2.5px;
   text-shadow: 0 6px 0 #0007;
@@ -295,7 +295,7 @@ button:hover:not(:disabled) { background: #c35336; }
 }
 @media (forced-colors: active) { h1 span { background: none; filter: none; -webkit-text-fill-color: CanvasText; } }
 @media (max-width: 650px) {
-  h1 { font-size: clamp(36px, 8.8vw, 56px); letter-spacing: -1.5px; }
+  h1 { font-size: clamp(30px, 10.7vw, 70px); letter-spacing: -1.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
   body::after { animation: none; transform: none; opacity: .35; }

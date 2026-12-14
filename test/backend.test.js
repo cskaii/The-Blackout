@@ -325,6 +325,26 @@ test('incident variations keep telemetry, file evidence, hints, AI and valid bac
   assert.ok(sources.size > 1); assert.ok(times.size > 1); assert.ok(backups.size > 1);
 });
 
+test('all six snapshot assignments have one clean backup and two distinct rejection reasons', () => {
+  const { SNAPSHOT_ORDERS, snapshotInventory } = require('../backend/services/incident');
+  const layouts = new Set();
+  for (const order of SNAPSHOT_ORDERS) {
+    const s = game.getSession(game.createSession({mode:'practice'}));
+    const p = s.incident;
+    p.snapshots = snapshotInventory(p, order);
+    p.safeSnapshot = order[0];
+    layouts.add(JSON.stringify(p.snapshots.map(item => [item.time < p.event, item.integrity])));
+    assert.deepEqual(p.snapshots.map(item => item.id), ['a', 'b', 'c']);
+    s.stage = 3;
+    game.recover(s, 'quarantine', p.source);
+    assert.match(game.recover(s, 'restore', order[1]).message, /after the blackout/);
+    assert.match(game.recover(s, 'restore', order[2]).message, /failed its integrity/);
+    assert.equal(s.recovery.step, 1);
+    assert.equal(game.recover(s, 'restore', order[0]).ok, true);
+  }
+  assert.equal(layouts.size, 6);
+});
+
 test('new missions never repeat the previous offset and existing missions keep their cipher', () => {
   let previous;
   let firstId, firstCipher;
