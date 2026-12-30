@@ -67,6 +67,41 @@ test('wheel dragging follows angles across the seam, captures pointers and stops
   assert.ok(!wheel.className.includes('dragging'));
   wheel.onpointermove(point(90));assert.equal(Number(select.value),25);
 });
+test('mission layout groups wheel controls, clues and the full-width answer separately',async()=>{
+  const f=frontend();
+  await f.fire('#start');
+  const screen=f.document.querySelector('#screen');
+  assert.match(f.document.body.className,/playing/);
+  for(const id of ['wheel','wheel-shift','wheel-feedback']) assert.ok(screen.querySelector('.wheel-controls #'+id));
+  for(const id of ['cipher-message','backup-cells','hint-button']) assert.ok(screen.querySelector('.cipher-clues #'+id));
+  assert.ok(screen.querySelector('#decode #answer'));
+  assert.equal(screen.querySelector('.cipher-layout #decode'),null);
+});
+
+test('investigation opens evidence then diagnosis and respects manually reopened panels on sync',async()=>{
+  const f=frontend();
+  await unlock(f);
+  const terminal=f.document.querySelector('#console-panel');
+  const picker=f.document.querySelector('#instruction-picker');
+  assert.equal(terminal.open,true);
+  await f.document.querySelector('#sensor-records').children[1].querySelector('button').onclick();
+  await f.command('cat incident.log');
+  const file=f.state().collectedEvidence[0].content.match(/imported (\S+) into/)[1];
+  await f.command('cat '+file);
+  assert.equal(terminal.open,false);
+  assert.equal(picker.open,true);
+  const line=f.document.querySelector('#instruction-options').children[2];
+  await line.querySelector('button').onclick();
+  assert.equal(picker.open,false);
+  assert.equal(f.document.querySelector('#diagnosis').hidden,false);
+  assert.equal(f.document.querySelector('#selected-line').textContent,line.querySelector('p').textContent);
+  terminal.open=true;
+  picker.open=true;
+  vm.runInContext('syncInvestigation()',f.context);
+  assert.equal(terminal.open,true);
+  assert.equal(picker.open,true);
+});
+
 async function investigate(f){
   const row=f.document.querySelector('#sensor-records').children[1];await row.querySelector('button').onclick();await f.settle();
   assert.match(f.document.querySelector('#next-step').textContent,/cat incident.log/);
