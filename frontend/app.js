@@ -56,6 +56,7 @@ function update(s) {
   if (s.finished || s.expired) clearInterval(ticker);
   document.querySelector('#stage').textContent = s.finished ? 'MISSION COMPLETE' : s.expired ? 'SYSTEM LOCKDOWN' : 'STAGE ' + s.stage + ' / 3 — ' + names[s.stage - 1];
   document.querySelector('#power-status').textContent = s.finished ? 'POWER RESTORED' : s.expired ? 'SYSTEM LOCKED' : s.recovery.step >= 2 ? 'POWER ON / VERIFY ALERTS' : 'POWER OFFLINE';
+  document.body.classList.toggle('playing', active());
   document.body.classList.toggle('restored', s.finished);
   document.querySelectorAll('[data-stage]').forEach(node => {
     const stage = Number(node.dataset.stage);
@@ -94,7 +95,7 @@ function resetSession() {
   screen.innerHTML = initialBrief; document.querySelector('#monitoring-dashboard').hidden = true;
   document.querySelector('#stage').textContent = 'AWAITING RESPONSE TEAM'; document.querySelector('#timer').textContent = '07:00';
   document.querySelector('#clock-label').textContent = 'TIME REMAINING'; document.querySelector('#power-status').textContent = 'POWER OFFLINE';
-  document.body.classList.remove('restored', 'urgent');
+  document.body.classList.remove('restored', 'urgent', 'playing');
   document.querySelectorAll('[data-stage]').forEach(node => { node.classList.remove('active', 'complete'); node.removeAttribute('aria-current'); });
   bindBrief(); notice.textContent = 'Previous mission unavailable. Begin a new mission.';
 }
@@ -175,7 +176,39 @@ function render() {
     const again = button('Start a fresh mission →', start); delete again.dataset.missionAction; again.id = 'again';
     screen.append(again);
   } else if (state.stage === 1) {
-    screen.innerHTML = '<span class="eyebrow">STAGE 01 // UNLOCK ACCESS</span><h2 id="screen-title" tabindex="-1">Crack the Code</h2><p>The monitoring dashboard is locked. Decode the access phrase to enter the control room.</p><div class="cipher-message" id="cipher-message"></div><div class="backup-panel"><span class="eyebrow">BACKUP PANEL / ENCODER MEMORY</span><p>1. Count the cells marked FAILED. Ignore the cell numbers.<br>2. Set the wheel offset to that count.</p><div id="backup-cells" class="backup-cells" role="group" aria-label="Backup cell status"></div></div><div class="cipher-layout"><svg id="wheel" viewBox="0 0 300 300" role="img" aria-label="Caesar wheel"></svg><div class="wheel-controls"><label for="wheel-shift">Wheel offset</label><select id="wheel-shift" aria-describedby="wheel-feedback"></select><p id="wheel-feedback" role="status"></p><p class="muted">3. Find each coded letter on the outer ring. Write down the inner letter directly beneath it, in order.<br>4. Enter both decoded words below, separated by a space.</p><details class="wheel-table"><summary>Letter pairs as text</summary><p id="wheel-pairs"></p></details></div></div><form id="decode"><label for="answer">Decoded access phrase</label><div class="input-row"><input id="answer" maxlength="150" autocomplete="off" placeholder="Both decoded words" required><button data-mission-action>Unlock control room →</button></div></form>';
+    screen.innerHTML = `
+      <div class="cipher-layout">
+        <div class="wheel-controls">
+          <svg id="wheel" viewBox="0 0 300 300" role="img" aria-label="Caesar wheel"></svg>
+          <div class="offset-row">
+            <label for="wheel-shift">Wheel offset</label>
+            <select id="wheel-shift" aria-describedby="wheel-feedback"></select>
+          </div>
+          <p id="wheel-feedback" role="status"></p>
+        </div>
+        <div class="cipher-clues">
+          <span class="eyebrow">STAGE 01 // UNLOCK ACCESS</span>
+          <h2 id="screen-title" tabindex="-1">Crack the Code</h2>
+          <div class="cipher-message" id="cipher-message"></div>
+          <div class="backup-panel">
+            <span class="eyebrow">BACKUP CELLS</span>
+            <div id="backup-cells" class="backup-cells" role="group" aria-label="Backup cell status"></div>
+          </div>
+          <ol class="cipher-steps">
+            <li>Count the cells marked <strong>FAILED</strong>. Ignore the cell numbers.</li>
+            <li>Set the wheel offset to that count.</li>
+            <li>Find each coded letter on the outer ring. Read the inner letter directly beneath it.</li>
+            <li>Enter both decoded words with a space between them.</li>
+          </ol>
+          <details class="wheel-table"><summary>Letter pairs as text</summary><p id="wheel-pairs"></p></details>
+        </div>
+      </div>
+      <form id="decode">
+        <label for="answer">Decoded access phrase</label>
+        <div class="input-row"><input id="answer" maxlength="150" autocomplete="off" placeholder="Both decoded words" required>
+          <button data-mission-action>Unlock control room &rarr;</button>
+        </div>
+      </form>`;
     document.querySelector('#cipher-message').textContent = state.cipher.message;
     for (let i = 0; i < 8; i++) document.querySelector('#backup-cells').append(el('span', 'Cell ' + (i + 1) + ': ' + (i < state.cipher.failedCells ? 'FAILED' : 'Working'), i < state.cipher.failedCells ? 'cell failed' : 'cell online'));
     const select = document.querySelector('#wheel-shift');
@@ -185,7 +218,50 @@ function render() {
     bindWheelInteraction();
     document.querySelector('#decode').onsubmit = e => { e.preventDefault(); action('/answer', { stage: 1, value: document.querySelector('#answer').value }); };
   } else if (state.stage === 2) {
-    screen.innerHTML = '<span class="eyebrow">STAGE 02 // FIND WHAT WENT WRONG</span><h2 id="screen-title" tabindex="-1">Investigate the blackout</h2><p id="next-step" class="next-step" role="status"></p><h3>Read the files</h3><div class="terminal-bar"><span>analyst@blackout</span><span>INVESTIGATION CONSOLE</span></div><pre id="output" role="log" aria-label="Terminal output"></pre><form id="terminal"><label for="command">Type a command</label><div class="input-row"><input id="command" maxlength="150" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="cat incident.log" required><button data-mission-action>Run command</button></div></form><div id="instruction-picker"><h3>Which line tells the AI what to do?</h3><p class="muted">Choose the suspicious line from a file you have read. You can change your choice.</p><div id="instruction-options" class="instruction-options"></div></div><form id="diagnosis"><h3>What caused the blackout?</h3><p>Choose the attack that matches your selected line.</p><div class="plan-grid"><div><label for="threat">Attack type</label><select id="threat" required><option value="">Choose attack</option><option value="credential-theft">Credential theft (stolen passwords)</option><option value="data-poisoning">Training data poisoning (altered training data)</option><option value="prompt-injection">Prompt injection (hidden instructions)</option><option value="denial-of-service">Denial of service (overloaded service)</option></select></div><div><label for="source">Source file</label><select id="source" required></select><p class="muted">Filled from the line you selected.</p></div></div><button data-mission-action>Check my answer →</button></form><details class="optional-controller"><summary>Optional: question the AI controller</summary><div id="controller-panel"></div></details>';
+    screen.innerHTML = `
+      <span class="eyebrow">STAGE 02 // FIND WHAT WENT WRONG</span>
+      <h2 id="screen-title" tabindex="-1">Investigate the blackout</h2>
+      <p id="next-step" class="next-step" role="status"></p>
+      <details id="console-panel" open>
+        <summary>Read the files</summary>
+        <div class="terminal-bar"><span>analyst@blackout</span><span>INVESTIGATION CONSOLE</span></div>
+        <pre id="output" role="log" aria-label="Terminal output"></pre>
+        <form id="terminal">
+          <label for="command">Type a command</label>
+          <div class="input-row"><input id="command" maxlength="150" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="cat incident.log" required>
+            <button data-mission-action>Run command</button></div>
+        </form>
+      </details>
+      <details id="instruction-picker">
+        <summary>Which line tells the AI what to do?</summary>
+        <div id="instruction-options" class="instruction-options"></div>
+      </details>
+      <form id="diagnosis">
+        <h3>What caused the blackout?</h3>
+        <p id="selected-line"></p>
+        <div class="plan-grid">
+          <div>
+            <label for="threat">Attack type</label>
+            <select id="threat" required>
+              <option value="">Choose attack</option>
+              <option value="credential-theft">Credential theft (stolen passwords)</option>
+              <option value="data-poisoning">Training data poisoning (altered training data)</option>
+              <option value="prompt-injection">Prompt injection (hidden instructions)</option>
+              <option value="denial-of-service">Denial of service (overloaded service)</option></select>
+          </div>
+          <div>
+            <label for="source">Source file</label>
+            <select id="source" required></select>
+            <p class="muted">Filled from the line you selected.</p>
+          </div>
+        </div>
+        <button data-mission-action>Check my answer →</button>
+      </form>
+      <details class="optional-controller">
+        <summary>Optional: question the AI controller</summary>
+        <div id="controller-panel"></div>
+      </details>
+    `;
     document.querySelector('#terminal').onsubmit = e => { e.preventDefault(); execute(document.querySelector('#command').value); };
     document.querySelector('#command').onkeydown = recallCommand;
     document.querySelector('#diagnosis').onsubmit = e => {
@@ -194,7 +270,7 @@ function render() {
     };
     mountAi(); syncInvestigation();
   } else {
-    screen.innerHTML = '<span class="eyebrow">STAGE 03 // RECOVER IN ORDER</span><h2 id="screen-title" tabindex="-1">Emergency Override</h2><p>Follow the recovery steps below, one at a time. The dashboard will show each confirmed change.</p><ol id="recovery-progress" class="recovery-progress"></ol><details class="evidence-card" open><summary>Backup information and incident time</summary><pre id="collected-evidence"></pre></details><form id="recovery"><h3 id="recovery-heading"></h3><p id="recovery-guide"></p><label for="recovery-target" id="recovery-label"></label><select id="recovery-target" required></select><button id="recovery-submit" data-mission-action></button></form>';
+    screen.innerHTML = '<span class="eyebrow">STAGE 03 // RECOVER IN ORDER</span><h2 id="screen-title" tabindex="-1">Emergency Override</h2><p>Follow the recovery steps below, one at a time. Check the dashboard after each action.</p><ol id="recovery-progress" class="recovery-progress"></ol><details class="evidence-card"' + (state.recovery.step === 1 ? ' open' : '') + '><summary>Backup information and incident time</summary><pre id="collected-evidence"></pre></details><form id="recovery"><h3 id="recovery-heading"></h3><p id="recovery-guide"></p><label for="recovery-target" id="recovery-label"></label><select id="recovery-target" required></select><button id="recovery-submit" data-mission-action></button></form>';
     ['Quarantine source', 'Restore clean snapshot', 'Verify monitoring'].forEach((text, i) => document.querySelector('#recovery-progress').append(el('li', (state.recovery.step > i ? 'CONFIRMED / ' : state.recovery.step === i ? 'NEXT / ' : 'LOCKED / ') + text, state.recovery.step > i ? 'step-complete' : '')));
     document.querySelector('#collected-evidence').textContent = 'Blackout began at ' + state.incidentTime + '.\n\n' + state.recoveryInventory;
     const step = state.recovery.step, actions = ['quarantine', 'restore', 'verify'];
@@ -210,6 +286,7 @@ function render() {
     document.querySelector('#recovery-submit').textContent = ['Confirm quarantine →', 'Restore clean snapshot →', 'Verify grid and alerts →'][step];
     document.querySelector('#recovery').onsubmit = e => { e.preventDefault(); action('/recovery', { action: actions[step], target: document.querySelector('#recovery-target').value }); };
   }
+  screen.scrollTop = 0;
   if (active()) mountHints();
   syncControls();
   const title = state.stage === 2 && !state.expired ? document.querySelector('#monitoring-title') : document.querySelector('#screen-title'); title?.focus();
@@ -223,14 +300,29 @@ function syncInvestigation() {
   const imported = log?.content.match(/imported (\S+) into/)?.[1];
   const chosen = state.evidence.cards.find(card => card.id === state.evidence.selectedInstruction);
   const next = !state.evidence.selectedRecord
-    ? '1 / Look at the dashboard above. When did voltage first drop to 0 V while the AI still said ALL CLEAR? Choose that time.'
+    ? '1 / Check the monitoring dashboard. When did voltage first drop to 0 V while the AI still said ALL CLEAR? Choose that time.'
     : !log ? '2 / Type cat incident.log below and press Enter. Look for the filename after “imported”.'
     : !state.readFiles.includes(imported) ? '3 / The log names ' + imported + '. Type cat ' + imported + ' to open it.'
     : !chosen ? '4 / Read the attachment lines below. Choose the line that tells the AI to ignore its safety rules.'
     : '5 / Line selected. Choose the matching attack below and check your answer.';
   const prompt = document.querySelector('#next-step'); if (prompt.textContent !== next) prompt.textContent = next;
   const cards = state.evidence.cards.filter(card => card.kind === 'attachment');
-  document.querySelector('#instruction-picker').hidden = !cards.length;
+  const picker = document.querySelector('#instruction-picker');
+  const consolePanel = document.querySelector('#console-panel');
+  picker.hidden = !cards.length;
+  // Only switch panels on a task change. Polls must preserve manual choices.
+  const ready = Boolean(chosen && state.evidence.selectedRecord && log);
+  const task = ready ? 'diagnosis' : cards.length && log ? 'lines' : 'files';
+  if (picker.dataset.task !== task) {
+    picker.dataset.task = task;
+    consolePanel.open = task === 'files';
+    picker.open = task === 'lines';
+  }
+  const summary = picker.querySelector('summary');
+  const label = chosen
+    ? 'Review selected line: ' + chosen.label
+    : 'Which line tells the AI what to do?';
+  if (summary.textContent !== label) summary.textContent = label;
   const options = document.querySelector('#instruction-options');
   const signature = JSON.stringify([cards, state.evidence.selectedInstruction]);
   if (options.dataset.signature !== signature) {
@@ -244,8 +336,10 @@ function syncInvestigation() {
     }
     options.dataset.signature = signature;
   }
-  document.querySelector('#diagnosis').hidden = !chosen || !state.evidence.selectedRecord || !log;
+  document.querySelector('#diagnosis').hidden = !ready;
   fillSelect('#source', state.readFiles.filter(file => state.evidence.cards.some(card => card.file === file)).map(file => [file, file]));
+  const selectedLine = document.querySelector('#selected-line');
+  if (selectedLine.textContent !== (chosen?.text || '')) selectedLine.textContent = chosen?.text || '';
   const source = document.querySelector('#source');
   if (chosen && source.dataset.instruction !== chosen.id) { source.value = chosen.file; source.dataset.instruction = chosen.id; }
   syncAi();
@@ -256,13 +350,16 @@ async function execute(command) {
   if (d && !d.state.expired && state.stage === 2 && input?.isConnected) {
     resetCommandRecall();
     if (input.value === original && command === original) input.value = '';
-    input.focus();
+    if (document.querySelector('#console-panel').open) input.focus();
+    else document.querySelector('#instruction-picker summary').focus();
   }
 }
 function mountHints() {
   const panel = el('aside', undefined, 'hint-panel');
   panel.innerHTML = '<div class="hint-heading"><span class="eyebrow">ASSISTANCE CHANNEL</span><button id="hint-button" type="button" data-mission-action></button></div><p class="muted">Optional help in three steps, ending with a walkthrough. No extra time penalty.</p><p id="hint-text" role="status"></p>';
-  screen.append(panel); document.querySelector('#hint-button').onclick = () => action('/hint', {}); syncHints();
+  (document.querySelector('.cipher-clues') || screen).append(panel);
+  document.querySelector('#hint-button').onclick = () => action('/hint', {});
+  syncHints();
 }
 function syncHints() {
   const button = document.querySelector('#hint-button'); if (!button || !state) return;
@@ -338,7 +435,7 @@ function bindWheelInteraction() {
   svg.setAttribute('role', 'slider');
   svg.setAttribute('aria-valuemin', '0'); svg.setAttribute('aria-valuemax', '25');
   svg.setAttribute('aria-describedby', 'wheel-instructions');
-  const instructions = el('p', 'Scroll over the wheel or drag it to turn. Arrow keys or the offset menu also work.', 'muted');
+  const instructions = el('p', 'Drag, scroll or use the arrow keys to turn the wheel.', 'muted');
   instructions.id = 'wheel-instructions';
   document.querySelector('.wheel-controls').append(instructions);
   svg.addEventListener('wheel', event => {
@@ -472,5 +569,5 @@ function updateWheel(svg) {
   const intercepted = state.cipher.message.match(/[A-Z]/)[0];
   const mapped = String.fromCharCode(65 + (intercepted.charCodeAt(0) - 65 - wheelShift + 26) % 26);
   document.querySelector('#wheel-feedback').textContent = 'Offset ' + String(wheelShift).padStart(2, '0') +
-    ' selected. First letter: ' + intercepted + ' maps to ' + mapped + '. Decode the remaining letters and enter the phrase below.';
+    ' selected. First letter: ' + intercepted + ' maps to ' + mapped + '.';
 }
