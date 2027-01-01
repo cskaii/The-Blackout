@@ -80,7 +80,7 @@ body::after {
   background: radial-gradient(ellipse at 95% 130%, #f32c3822, transparent 65%);
   pointer-events: none; z-index: -1;
 }
-main { max-width: 1160px; padding-top: 24px; }
+main { max-width: 1440px; padding-top: 24px; }
 .masthead { padding-bottom: 20px; border-color: #59384d; gap: 24px; }
 .club-brand { display: flex; align-items: center; gap: 18px; min-width: 0; }
 .club-logo {

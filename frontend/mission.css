@@ -3,6 +3,27 @@
 .header-tools, .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 #connection-status { color: #ffca70; font: 11px/1.6 var(--mono); }
 #timer { font-size: clamp(24px, 4vw, 40px); }
+.clock { margin-left: auto; }
+#fullscreen {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  color: #edd7fa;
+  background: #201429;
+  border-color: #84618e;
+  box-shadow: none;
+}
+#fullscreen:hover { border-color: #edd7fa; }
+@media (max-width: 650px) {
+  #fullscreen { width: 40px; padding: 0; }
+  #fullscreen span { display: none; }
+  .status > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+}
 .dashboard { margin-bottom: 22px; border-top: 3px solid #ffca70; }
 .dashboard h2 { margin: 8px 0; }
 .phase-tag { border: 1px solid #8c7044; padding: 7px 10px; font: 10px/1.5 var(--mono); color: #ffda9b; }
@@ -76,7 +97,7 @@ select { overflow: hidden; text-overflow: ellipsis; }
 /* One next task at a time for first-time visitors. */
 .command-brief { margin: 20px 0; padding: 16px 20px; border: 1px solid #52667a; background: #10202c; }
 .command-brief h3 { margin-top: 0; }
-.command-brief p { margin-bottom: 8px; font-size: 14px; }
+.command-brief p { margin-bottom: 8px; }
 .next-step { padding: 16px 18px; border-left: 3px solid var(--cyan); background: #66dce510; color: #e1f7ff; font-weight: 600; }
 .instruction-options { display: grid; gap: 10px; margin-top: 14px; }
 .instruction-options .excerpt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; }
@@ -94,7 +115,11 @@ select { overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* Keep the mission controls in view while optional content expands. */
-.playing main { max-width: 1600px; padding: 10px clamp(12px, 2vw, 32px); }
+main { --instruction-size: clamp(15px, 1vw, 16px); }
+.command-brief p, #screen > .muted, #wheel-instructions, .cipher-steps,
+.playing .dashboard > .muted, .playing .callout, .playing .next-step,
+.playing .excerpt p { font-size: var(--instruction-size); }
+.playing main { max-width: max(95%, 1280px); padding: 10px clamp(12px, 2vw, 32px); }
 .playing header, .playing footer, .playing .progress small { display: none; }
 .playing .status { position: sticky; top: 0; z-index: 4; padding: 8px 16px; }
 .playing #stage { margin: 0; }
@@ -115,29 +140,27 @@ select { overflow: hidden; text-overflow: ellipsis; }
 
 .playing .cipher-layout { display: grid; gap: 16px; margin: 0; }
 .wheel-controls { max-width: none; min-width: 0; text-align: center; }
-.wheel-controls #wheel { width: min(100%, 36dvh, 400px); display: block; margin: auto; }
+.wheel-controls #wheel { width: min(100%, 45dvh, 480px); display: block; margin: auto; }
 .offset-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; }
 .offset-row select { min-height: 36px; margin: 0; padding-block: 5px; max-width: 90px; }
 #wheel-feedback { color: var(--accent); }
-#wheel-instructions { font-size: 12px; }
 .cipher-clues { min-width: 0; }
 .cipher-clues .cipher-message { padding: 10px; font-size: clamp(18px, 2vw, 28px); overflow-wrap: anywhere; }
 .cipher-clues .backup-panel { padding: 10px; margin: 10px 0; }
 .cipher-clues .backup-cells { margin-top: 6px; }
 .cipher-clues .cell { padding: 6px 2px; font-size: 11px; }
-.cipher-steps { font-size: 14px; line-height: 1.5; padding-left: 22px; margin: 10px 0; }
+.cipher-steps { line-height: 1.5; padding-left: 22px; margin: 10px 0; }
 .cipher-steps li::marker { color: var(--accent); font-weight: bold; }
 .cipher-steps strong { color: #ff9baa; }
 .cipher-clues .wheel-table { max-width: none; }
 #decode { margin-top: 12px; border-top: 1px solid #573c5f; padding-top: 10px; }
 
 .playing .dashboard { margin: 0; }
-.playing .dashboard > .muted { font-size: 13px; }
 .playing .metric-grid { margin: 10px 0; gap: 6px; }
 .playing .metric-grid > div { padding: 8px; }
 .playing .metric-grid dd { font-size: clamp(15px, 1.25vw, 20px); margin: 3px 0; }
 .playing .metric-grid small { display: none; }
-.playing .callout, .playing .next-step { padding: 10px 12px; font-size: 14px; }
+.playing .callout, .playing .next-step { padding: 10px 12px; }
 .playing .optional-trend, .playing .optional-controller { margin: 10px 0; }
 .playing th, .playing td { padding: 5px; }
 .playing td:last-child { white-space: normal; }
@@ -184,7 +207,7 @@ select { overflow: hidden; text-overflow: ellipsis; }
   .playing .panel-heading { gap: 4px; }
   .playing .phase-tag { padding: 5px; }
 }
-@media (min-width: 960px) and (max-height: 740px) {
+@media (min-width: 960px) and (max-height: 800px) {
   .playing main { padding-block: 5px; }
   .playing .status { padding-block: 4px; }
   .playing .clock { display: flex; align-items: center; gap: 12px; }
