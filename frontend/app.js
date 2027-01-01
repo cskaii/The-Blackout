@@ -3,6 +3,26 @@ let wheelShift = 0, aiCooldownUntil = 0, localDeadline = null;
 let commandHistoryIndex = null, commandDraft = '';
 const screen = document.querySelector('#screen'), notice = document.querySelector('#notice');
 const initialBrief = screen.innerHTML;
+if (document.fullscreenEnabled) {
+  const toggle = document.querySelector('#fullscreen');
+  const syncFullscreen = () => {
+    const label = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+    toggle.querySelector('span').textContent = label;
+    toggle.setAttribute('aria-label', label);
+    toggle.title = label;
+  };
+  document.addEventListener('fullscreenchange', syncFullscreen);
+  toggle.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      notice.textContent = 'Unable to switch fullscreen mode. Try your browser’s fullscreen control.';
+    }
+  };
+  syncFullscreen();
+  toggle.hidden = false;
+}
 const names = ['Crack the Code', 'The Corrupted AI', 'Emergency Override'];
 function el(tag, text, className) {
   const node = document.createElement(tag);
